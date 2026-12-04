@@ -29,4 +29,20 @@ public class EtkinlikController {
                 .status(HttpStatus.CREATED)
                 .body(response);
     }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<EtkinlikResponse> guncelle(@PathVariable Long id,
+                                                     @Valid @RequestBody EtkinlikRequest request) {
+        return ResponseEntity.ok(etkinlikService.guncelle(id, request));
+    }
+
+    @PatchMapping("/{id}/yayinla")
+    public ResponseEntity<EtkinlikResponse> yayinla(@PathVariable Long id) {
+        return ResponseEntity.ok(etkinlikService.yayinla(id));
+    }
+
+    @PatchMapping("/{id}/iptal")
+    public ResponseEntity<EtkinlikResponse> iptalEt(@PathVariable Long id) {
+        return ResponseEntity.ok(etkinlikService.iptalEt(id));
+    }
 }
