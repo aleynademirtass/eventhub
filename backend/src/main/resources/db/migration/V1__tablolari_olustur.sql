@@ -44,3 +44,4 @@ CREATE INDEX idx_etkinlik_kategori ON etkinlikler (kategori_id);
 CREATE INDEX idx_etkinlik_mekan ON etkinlikler (mekan_id);
 CREATE INDEX idx_etkinlik_organizator ON etkinlikler (organizator_id);
 CREATE INDEX idx_etkinlik_durum_baslangic ON etkinlikler (durum, start_date);
+

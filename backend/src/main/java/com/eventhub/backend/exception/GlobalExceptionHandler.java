@@ -3,6 +3,7 @@ package com.eventhub.backend.exception;
 import com.eventhub.backend.dto.HataResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -40,5 +41,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(durum)
                 .body(new HataResponse(durum.value(), mesaj, detaylar, Instant.now()));
+    }
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<HataResponse> eszamanliCakisma(ObjectOptimisticLockingFailureException ex) {
+        return cevapOlustur(HttpStatus.CONFLICT,
+                "Aynı anda başka bir işlem yapıldı, lütfen tekrar deneyin.", null);
+    }
+
+    @ExceptionHandler(GecersizKimlikException.class)
+    public ResponseEntity<HataResponse> gecersizKimlik(GecersizKimlikException ex) {
+        return cevapOlustur(HttpStatus.UNAUTHORIZED, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(YetkisizIslemException.class)
+    public ResponseEntity<HataResponse> yetkisiz(YetkisizIslemException ex) {
+        return cevapOlustur(HttpStatus.FORBIDDEN, ex.getMessage(), null);
     }
 }

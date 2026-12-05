@@ -38,9 +38,7 @@ public class EtkinlikRequest {
     @Positive(message = "Mekan ID pozitif olmalıdır.")
     private Long mekanId;
 
-    @NotNull(message = "Organizatör ID zorunludur.")
-    @Positive(message = "Organizatör ID pozitif olmalıdır.")
-    private Long organizatorId;
+
 
     @NotNull(message = "Fiyat zorunludur.")
     @PositiveOrZero(message = "Fiyat negatif olamaz.")
