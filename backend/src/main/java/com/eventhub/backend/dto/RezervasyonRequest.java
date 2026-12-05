@@ -10,10 +10,7 @@ import lombok.Setter;
 @Setter
 public class RezervasyonRequest {
 
-    // JWT gelince kaldırılacak, kullanıcı token'dan alınacak
-    @NotNull(message = "Kullanıcı ID zorunludur.")
-    @Positive
-    private Long kullaniciId;
+
 
     @NotNull(message = "Etkinlik ID zorunludur.")
     @Positive

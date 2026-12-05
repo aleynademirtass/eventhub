@@ -11,6 +11,7 @@ import com.eventhub.backend.entity.Mekan;
 import com.eventhub.backend.entity.Rol;
 import com.eventhub.backend.exception.IsKuraliException;
 import com.eventhub.backend.exception.KaynakBulunamadiException;
+import com.eventhub.backend.exception.YetkisizIslemException;
 import com.eventhub.backend.mapper.EtkinlikMapper;
 import com.eventhub.backend.repository.EtkinlikRepository;
 import com.eventhub.backend.repository.KategoriRepository;
@@ -51,11 +52,10 @@ public class EtkinlikService {
         this.etkinlikMapper = etkinlikMapper;
     }
 
-    // Etkinlik oluşturma
+    // Etkinlik oluşturma: organizatör artık token'dan geliyor
     @Transactional
-    public EtkinlikResponse etkinlikOlustur(EtkinlikRequest request) {
+    public EtkinlikResponse etkinlikOlustur(EtkinlikRequest request, Long organizatorId) {
 
-        // Başlangıç ve bitiş tarihi kontrolü
         if (!request.getEndDate().isAfter(request.getStartDate())) {
             throw new IsKuraliException(
                     "Etkinlik bitiş tarihi başlangıç tarihinden sonra olmalıdır.");
@@ -67,20 +67,17 @@ public class EtkinlikService {
         Mekan mekan = mekanRepository.findById(request.getMekanId())
                 .orElseThrow(() -> new KaynakBulunamadiException("Mekan bulunamadı."));
 
-        // Kapasite kontrolü
         if (request.getCapacity() > mekan.getCapacity()) {
             throw new IsKuraliException("Etkinlik kapasitesi mekan kapasitesini aşamaz.");
         }
 
-        Kullanici organizator = kullaniciRepository.findById(request.getOrganizatorId())
+        Kullanici organizator = kullaniciRepository.findById(organizatorId)
                 .orElseThrow(() -> new KaynakBulunamadiException("Organizatör bulunamadı."));
 
-        // Rol kontrolü
-        if (organizator.getRol() != Rol.ORGANIZATOR) {
+        if (organizator.getRol() != Rol.ORGANIZATOR && organizator.getRol() != Rol.ADMIN) {
             throw new IsKuraliException("Bu kullanıcı organizatör yetkisine sahip değil.");
         }
 
-        // Entity oluşturma
         Etkinlik etkinlik = new Etkinlik();
         etkinlik.setTitle(request.getTitle());
         etkinlik.setDescription(request.getDescription());
@@ -93,20 +90,16 @@ public class EtkinlikService {
         etkinlik.setOrganizator(organizator);
         etkinlik.setDurum(EtkinlikDurumu.TASLAK);
 
-        // Veritabanına kaydetme
-        Etkinlik kaydedilenEtkinlik = etkinlikRepository.save(etkinlik);
-
-        // Entity -> Response DTO dönüşümü
-        return etkinlikMapper.toResponse(kaydedilenEtkinlik);
+        Etkinlik kaydedilen = etkinlikRepository.save(etkinlik);
+        return etkinlikMapper.toResponse(kaydedilen);
     }
 
-    // Etkinlik listeleme: filtreleme + sayfalama
+    // Listeleme: filtreleme + sayfalama
     @Transactional(readOnly = true)
     public SayfaResponse<EtkinlikResponse> listele(
             Long kategoriId, String sehir, EtkinlikDurumu durum, String q,
             int sayfa, int boyut) {
 
-        // İstemciden gelen sayıya güvenme: boyutu 1-50 arasına sıkıştır
         int guvenliBoyut = Math.min(Math.max(boyut, 1), 50);
         int guvenliSayfa = Math.max(sayfa, 0);
 
@@ -147,22 +140,23 @@ public class EtkinlikService {
         );
     }
 
-    // Tek etkinlik getirme
     @Transactional(readOnly = true)
     public EtkinlikResponse getir(Long id) {
-        Etkinlik etkinlik = etkinlikRepository.findById(id)
-                .orElseThrow(() -> new KaynakBulunamadiException("Etkinlik bulunamadı."));
-        return etkinlikMapper.toResponse(etkinlik);
+        return etkinlikMapper.toResponse(etkinlikBul(id));
     }
+
     @Transactional
-    public EtkinlikResponse guncelle(Long id, EtkinlikRequest request) {
+    public EtkinlikResponse guncelle(Long id, EtkinlikRequest request,
+                                     Long kullaniciId, Rol rol) {
         Etkinlik etkinlik = etkinlikBul(id);
+        sahiplikKontrol(etkinlik, kullaniciId, rol);
 
         if (etkinlik.getDurum() != EtkinlikDurumu.TASLAK) {
             throw new IsKuraliException("Sadece taslak etkinlikler güncellenebilir.");
         }
         if (!request.getEndDate().isAfter(request.getStartDate())) {
-            throw new IsKuraliException("Etkinlik bitiş tarihi başlangıç tarihinden sonra olmalıdır.");
+            throw new IsKuraliException(
+                    "Etkinlik bitiş tarihi başlangıç tarihinden sonra olmalıdır.");
         }
 
         Kategori kategori = kategoriRepository.findById(request.getKategoriId())
@@ -180,17 +174,18 @@ public class EtkinlikService {
         etkinlik.setEndDate(request.getEndDate());
         etkinlik.setPrice(request.getPrice());
         etkinlik.setCapacity(request.getCapacity());
-        etkinlik.setAvailableTickets(request.getCapacity()); // taslakta rezervasyon yok
+        etkinlik.setAvailableTickets(request.getCapacity());
         etkinlik.setKategori(kategori);
         etkinlik.setMekan(mekan);
-        // save() gerekmez: dirty checking commit'te UPDATE atar
 
         return etkinlikMapper.toResponse(etkinlik);
     }
 
     @Transactional
-    public EtkinlikResponse yayinla(Long id) {
+    public EtkinlikResponse yayinla(Long id, Long kullaniciId, Rol rol) {
         Etkinlik etkinlik = etkinlikBul(id);
+        sahiplikKontrol(etkinlik, kullaniciId, rol);
+
         if (etkinlik.getDurum() != EtkinlikDurumu.TASLAK) {
             throw new IsKuraliException("Sadece taslak etkinlikler yayınlanabilir.");
         }
@@ -199,8 +194,10 @@ public class EtkinlikService {
     }
 
     @Transactional
-    public EtkinlikResponse iptalEt(Long id) {
+    public EtkinlikResponse iptalEt(Long id, Long kullaniciId, Rol rol) {
         Etkinlik etkinlik = etkinlikBul(id);
+        sahiplikKontrol(etkinlik, kullaniciId, rol);
+
         if (etkinlik.getDurum() == EtkinlikDurumu.IPTAL
                 || etkinlik.getDurum() == EtkinlikDurumu.TAMAMLANDI) {
             throw new IsKuraliException("Bu etkinlik iptal edilemez.");
@@ -212,5 +209,15 @@ public class EtkinlikService {
     private Etkinlik etkinlikBul(Long id) {
         return etkinlikRepository.findById(id)
                 .orElseThrow(() -> new KaynakBulunamadiException("Etkinlik bulunamadı."));
+    }
+
+    // Etkinliği sadece sahibi (veya admin) değiştirebilir
+    private void sahiplikKontrol(Etkinlik etkinlik, Long kullaniciId, Rol rol) {
+        if (rol == Rol.ADMIN) {
+            return;
+        }
+        if (!etkinlik.getOrganizator().getId().equals(kullaniciId)) {
+            throw new YetkisizIslemException("Bu etkinlik üzerinde işlem yapma yetkiniz yok.");
+        }
     }
 }

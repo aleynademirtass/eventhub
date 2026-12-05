@@ -12,7 +12,7 @@ import java.time.Instant;
 public class RezervasyonResponse {
 
     private Long id;
-    private Long kullaniciId;
+    public Long kullaniciId;
     private Long etkinlikId;
     private String etkinlikBasligi;
     private Integer adet;

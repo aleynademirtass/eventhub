@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
+import java.time.Instant;
 import java.util.List;
 
 public interface EtkinlikRepository
@@ -21,7 +22,11 @@ public interface EtkinlikRepository
 
     boolean existsByKategoriId(Long kategoriId);
 
+
     boolean existsByMekanId(Long mekanId);
 
-    List<Etkinlik> findByOrganizatorId(Long organizatorId);
+    // Bu mekanda, verilen kapasiteden BÜYÜK kapasiteli etkinlik var mı?
+    boolean existsByMekanIdAndCapacityGreaterThan(Long mekanId, Integer capacity);
+    // Bitiş zamanı geçmiş ve hâlâ belirli durumda olan etkinlikler
+    List<Etkinlik> findByDurumAndEndDateBefore(EtkinlikDurumu durum, Instant zaman);
 }

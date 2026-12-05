@@ -47,4 +47,14 @@ public class GlobalExceptionHandler {
         return cevapOlustur(HttpStatus.CONFLICT,
                 "Aynı anda başka bir işlem yapıldı, lütfen tekrar deneyin.", null);
     }
+
+    @ExceptionHandler(GecersizKimlikException.class)
+    public ResponseEntity<HataResponse> gecersizKimlik(GecersizKimlikException ex) {
+        return cevapOlustur(HttpStatus.UNAUTHORIZED, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(YetkisizIslemException.class)
+    public ResponseEntity<HataResponse> yetkisiz(YetkisizIslemException ex) {
+        return cevapOlustur(HttpStatus.FORBIDDEN, ex.getMessage(), null);
+    }
 }
