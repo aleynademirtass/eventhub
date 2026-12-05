@@ -39,6 +39,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Tarayıcının preflight (OPTIONS) istekleri
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // Swagger arayüzü ve API tarifi
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // Herkese açık
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
